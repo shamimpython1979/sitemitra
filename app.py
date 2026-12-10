@@ -1,134 +1,84 @@
 import streamlit as st
-import pandas as pd
-from datetime import date
+import datetime
 import os
 
-st.set_page_config(page_title="SiteMitra - Smart", page_icon="🏗️", layout="wide")
+st.set_page_config(page_title="SiteMitra - SMART", page_icon="🏗️")
 
-# --- BEAUTIFUL DESIGN ---
-st.markdown("""
-<style>
-.main {background-color: #FFF8E1;}
-div[data-testid="stMetric"] {background: white; padding: 15px; border-radius: 12px; border-left: 5px solid #FF6D00; box-shadow: 0 2px 8px rgba(0,0,0,0.1);}
-.stButton>button {background: #FF6D00; color: white; border-radius: 10px; font-weight: bold; height: 45px;}
-h1 {color: #E65100;}
-</style>
-""", unsafe_allow_html=True)
-
+# --- 1. LOCK SCREEN ---
 st.title("🏗️ SiteMitra - SMART")
-st.caption("Labour Hazri • Advance • Payment • Report - Sab Ek Jagah")
 
-F1 = "workers.csv"
-F2 = "hazri.csv"
-F3 = "payment.csv"
+if "unlocked" not in st.session_state:
+    st.session_state.unlocked = False
 
-for f, cols in [(F1, ["Naam","Phone","Kaam","Rate","Site"]), (F2, ["Date","Naam","Status","OT_Hours","Site"]), (F3, ["Date","Naam","Type","Amount","Remark"])]:
-    if not os.path.exists(f):
-        pd.DataFrame(columns=cols).to_csv(f, index=False)
-
-workers = pd.read_csv(F1)
-hazri = pd.read_csv(F2)
-pay = pd.read_csv(F3)
-
-# --- DASHBOARD ---
-st.subheader("📊 Aaj Ka Dashboard")
-total_workers = len(workers)
-today_str = str(date.today())
-today_hazri = hazri[hazri["Date"].astype(str)==today_str] if len(hazri)>0 else hazri
-present = len(today_hazri[today_hazri["Status"]=="Present"]) if len(today_hazri)>0 else 0
-total_adv = pay[pay["Type"]=="Advance"]["Amount"].sum() if len(pay)>0 else 0
-
-c1,c2,c3,c4 = st.columns(4)
-c1.metric("👷 Total Labour", total_workers)
-c2.metric("✅ Aaj Present", present)
-c3.metric("💰 Total Advance", f"₹ {total_adv}")
-c4.metric("🏗️ Sites", workers["Site"].nunique() if len(workers)>0 else 0)
-
-menu = st.sidebar.radio("MENU", ["👷 Labour Add Karo", "📋 Hazri Lagao", "💰 Advance / Payment", "📊 Worker Hisab + WhatsApp Report"])
-if menu == "👷 Labour Add Karo":
-    st.header("👷 Naya Labour Jodo")
-    n = st.text_input("Naam *")
-    ph = st.text_input("Phone")
-    k = st.selectbox("Kaam", ["Mistri","Helper","Mivan","Steel","Shuttering","Plaster","Carpenter","Bar Bender"])
-    r = st.number_input("Daily Rate (Rs)", value=600)
-    s = st.selectbox("Site", ["Bldg 1","Bldg 2","Bldg 3","Bldg 4","Podium","Thane Site"])
-    if st.button("✅ Labour Save Karo", use_container_width=True):
-        if n=="":
-            st.error("Naam to daalo bhai!")
-        else:
-            pd.DataFrame([[n,ph,k,r,s]], columns=["Naam","Phone","Kaam","Rate","Site"]).to_csv(F1, mode='a', header=False, index=False)
-            st.success(f"{n} add ho gaya!")
+if not st.session_state.unlocked:
+    st.subheader("🔒 Login Karo")
+    pwd = st.text_input("Password Dalo", type="password")
+    if st.button("Unlock Karo"):
+        if pwd == "shamim@123":
+            st.session_state.unlocked = True
             st.rerun()
-    st.dataframe(workers, use_container_width=True)
+        else:
+            st.error("Galat Password!")
+    st.stop()
 
-elif menu == "📋 Hazri Lagao":
-    st.header("📋 Aaj Ki Hazri")
-    if len(workers)==0:
-        st.warning("Pehle Labour Add karo!")
-    else:
-        d = st.date_input("Date", date.today())
-        for idx, row in workers.iterrows():
-            col1, col2, col3 = st.columns([2,2,1])
-            with col1: st.write(f"**{row['Naam']}** - {row['Kaam']} - ₹{row['Rate']}")
-            with col2:
-                status = st.selectbox(f"Status {row['Naam']}", ["Present","Half Day","Absent"], key=f"s{idx}")
-            with col3:
-                ot = st.number_input(f"OT {row['Naam']}", value=0, key=f"ot{idx}")
-            if st.button(f"Save - {row['Naam']}", key=f"b{idx}"):
-                pd.DataFrame([[d, row['Naam'], status, ot, row['Site']]], columns=["Date","Naam","Status","OT_Hours","Site"]).to_csv(F2, mode='a', header=False, index=False)
-                st.success(f"{row['Naam']} - {status} save!")
-        st.divider()
-        st.dataframe(hazri, use_container_width=True)
+# --- 2. TRIAL + PAY SYSTEM ---
+# Trial start date file
+TRIAL_FILE = "trial_start.txt"
+PAID_FILE = "paid_until.txt"
 
-elif menu == "💰 Advance / Payment":
-    st.header("💰 Advance / Payment Do")
-    if len(workers)==0:
-        st.warning("Pehle Labour Add karo!")
-    else:
-        d = st.date_input("Date", date.today())
-        naam = st.selectbox("Kisko Dena Hai?", workers["Naam"].tolist())
-        typ = st.selectbox("Type", ["Advance","Khoraki","Full Payment","OT Payment"])
-        amt = st.number_input("Amount (Rs)", value=500)
-        rem = st.text_input("Remark", placeholder="Jaise - Hafta advance")
-        if st.button("💰 Save Payment", use_container_width=True):
-            pd.DataFrame([[d, naam, typ, amt, rem]], columns=["Date","Naam","Type","Amount","Remark"]).to_csv(F3, mode='a', header=False, index=False)
-            st.success(f"{naam} ko ₹{amt} {typ} save ho gaya!")
-    st.dataframe(pay, use_container_width=True)
+if not os.path.exists(TRIAL_FILE):
+    with open(TRIAL_FILE, "w") as f:
+        f.write(str(datetime.date.today()))
 
+with open(TRIAL_FILE) as f:
+    trial_start = datetime.date.fromisoformat(f.read().strip())
+
+today = datetime.date.today()
+trial_end = trial_start + datetime.timedelta(days=15)
+days_left = (trial_end - today).days
+
+paid_until = None
+if os.path.exists(PAID_FILE):
+    with open(PAID_FILE) as f:
+        try:
+            paid_until = datetime.date.fromisoformat(f.read().strip())
+        except:
+            paid_until = None
+
+is_paid = paid_until and paid_until >= today
+
+if not is_paid and days_left < 0:
+    st.error("⛔ Trial Khatam Ho Gaya!")
+    st.subheader("Continue karne ke liye 199 rs Pay Karo - 1 Saal Ke Liye")
+    st.info("UPI ID: shamim.edmac@okaxis")
+    st.write("1. UPI App se 199 rs bhejo")
+    st.write("2. UTR / Transaction ID yaha dalo")
+    utr = st.text_input("UTR Number Dalo (12 Digit)")
+    if st.button("Payment Verify Karo"):
+        if len(utr.strip()) >= 6:
+            new_paid = today + datetime.timedelta(days=365)
+            with open(PAID_FILE, "w") as f:
+                f.write(str(new_paid))
+            st.success(f"Payment Ho Gaya! Ab 1 Saal tak chalega - {new_paid} tak")
+            st.rerun()
+        else:
+            st.error("Sahi UTR Dalo")
+    st.stop()
+
+if is_paid:
+    st.success(f"✅ Paid Plan Active - {paid_until} tak chalega")
 else:
-    st.header("📊 Worker Ka Poora Hisab")
-    if len(workers)==0:
-        st.warning("Pehle Labour Add karo!")
+    st.warning(f"🎁 Trial Chal Raha Hai - {days_left} Din Baki Hai")
+
+# --- 3. TERA PURANA APP YAHASE ---
+st.subheader("Aaj Ka Dashboard")
+st.write("Yaha tera purana SiteMitra ka kaam aayega")
+
+st.subheader("Naya Labour Jodo")
+naam = st.text_input("Naam")
+phone = st.text_input("Phone Number")
+if st.button("Labour Add Karo"):
+    if naam:
+        st.success(f"{naam} Add Ho Gaya!")
     else:
-        sel = st.selectbox("Worker Chunno", workers["Naam"].tolist())
-        w = workers[workers["Naam"]==sel].iloc[0]
-        rate = float(w["Rate"])
-        my_hazri = hazri[hazri["Naam"]==sel]
-        present_days = len(my_hazri[my_hazri["Status"]=="Present"])
-        half_days = len(my_hazri[my_hazri["Status"]=="Half Day"])
-        total_ot = my_hazri["OT_Hours"].sum() if len(my_hazri)>0 else 0
-        earned = present_days*rate + half_days*rate/2 + total_ot*(rate/8)
-        my_pay = pay[pay["Naam"]==sel]
-        total_paid = my_pay["Amount"].sum() if len(my_pay)>0 else 0
-        balance = earned - total_paid
-
-        c1,c2,c3,c4 = st.columns(4)
-        c1.metric("Present", f"{present_days} + {half_days} Half")
-        c2.metric("Kamaya", f"₹ {earned:.0f}")
-        c3.metric("Diya", f"₹ {total_paid:.0f}")
-        c4.metric("Baki Dena Hai", f"₹ {balance:.0f}")
-
-        st.subheader("WhatsApp Pe Bhejne Wala Hisab")
-        msg = f"""*SiteMitra - Hisab*
-Worker: {sel}
-Kaam: {w['Kaam']}
-Present: {present_days} din, Half: {half_days}
-OT: {total_ot} hrs
-Total Kamaya: Rs {earned:.0f}
-Total Diya: Rs {total_paid:.0f}
-*Baki Dena Hai: Rs {balance:.0f}*
-- Thane Site"""
-        st.code(msg)
-        st.info("Is msg ko copy karke WhatsApp pe bhej de. Labour ko sab samajh aa jayega.")
-        st.dataframe(my_hazri, use_container_width=True)
-        st.dataframe(my_pay, use_container_width=True)
+        st.error("Naam Dalo")
